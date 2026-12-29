@@ -37,6 +37,11 @@
   let jumpHeld = false;
 
   window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyM") {
+      toggleBackgroundMusic();
+      return;
+    }
+    if (!musicStarted) startBackgroundMusic();
     if (e.code === "KeyR") {
       resetPuzzle();
       return;
@@ -282,6 +287,57 @@
     }
     if (audioCtx && audioCtx.state === "suspended") {
       audioCtx.resume();
+    }
+  }
+
+  // Phase 18: Ambient underwater background music pad (Web Audio API)
+  let musicStarted = false;
+  let musicMuted = false;
+  let musicGain = null;
+
+  function startBackgroundMusic() {
+    ensureAudio();
+    if (!audioCtx || musicStarted) return;
+    musicStarted = true;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(420, audioCtx.currentTime);
+
+    musicGain = audioCtx.createGain();
+    musicGain.gain.setValueAtTime(musicMuted ? 0 : 0.055, audioCtx.currentTime);
+    filter.connect(musicGain);
+    musicGain.connect(audioCtx.destination);
+
+    // Warm underwater C-major ambient chord drone (C3, G3, E4)
+    const freqs = [130.81, 196.0, 329.63];
+    freqs.forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      osc.type = i === 0 ? "sine" : "triangle";
+      osc.frequency.setValueAtTime(f, audioCtx.currentTime);
+
+      const lfo = audioCtx.createOscillator();
+      lfo.frequency.setValueAtTime(0.12 + i * 0.05, audioCtx.currentTime);
+      const lfoGain = audioCtx.createGain();
+      lfoGain.gain.setValueAtTime(0.8 + i * 0.4, audioCtx.currentTime);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      osc.connect(filter);
+      osc.start();
+      lfo.start();
+    });
+  }
+
+  function toggleBackgroundMusic() {
+    if (!musicStarted) {
+      startBackgroundMusic();
+      musicMuted = false;
+      return;
+    }
+    musicMuted = !musicMuted;
+    if (musicGain && audioCtx) {
+      musicGain.gain.setTargetAtTime(musicMuted ? 0 : 0.055, audioCtx.currentTime, 0.15);
     }
   }
 
@@ -2059,6 +2115,22 @@
     drawBells(time);
     drawPlayer();
     drawChordHUD();
+
+    // Music status pill (top-right)
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 19, 31, 0.65)";
+    ctx.strokeStyle = musicMuted ? "rgba(148, 163, 184, 0.4)" : "rgba(94, 234, 212, 0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(WIDTH - 126, 16, 110, 30, 999);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = musicMuted ? "#94a3b8" : "#99f6e4";
+    ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(musicMuted ? "♪ Music: OFF" : "♪ Music: ON", WIDTH - 71, 31);
+    ctx.restore();
 
     // Subtle underwater vignette for depth
     const vig = ctx.createRadialGradient(
