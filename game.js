@@ -167,6 +167,129 @@
     { x: 865, scale: 1.0, color: "#5eead4", glow: "#99f6e4", branches: 3, type: "tube", phase: 2.4 },
   ];
 
+  // Web Audio API synthesizer for tuned carillon bells
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playBellSound(freq) {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+
+    // Master gain envelope
+    const master = audioCtx.createGain();
+    master.gain.setValueAtTime(0.001, now);
+    master.gain.exponentialRampToValueAtTime(0.24, now + 0.015);
+    master.gain.exponentialRampToValueAtTime(0.0008, now + 2.1);
+    master.connect(audioCtx.destination);
+
+    // Fundamental tone
+    const osc1 = audioCtx.createOscillator();
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(freq, now);
+    osc1.connect(master);
+
+    // Harmonic bell overtone
+    const overtoneGain = audioCtx.createGain();
+    overtoneGain.gain.setValueAtTime(0.35, now);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+    overtoneGain.connect(master);
+
+    const osc2 = audioCtx.createOscillator();
+    osc2.type = "triangle";
+    osc2.frequency.setValueAtTime(freq * 2.0, now);
+    osc2.connect(overtoneGain);
+
+    // Subtle shimmer partial
+    const shimmerGain = audioCtx.createGain();
+    shimmerGain.gain.setValueAtTime(0.14, now);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+    shimmerGain.connect(master);
+
+    const osc3 = audioCtx.createOscillator();
+    osc3.type = "sine";
+    osc3.frequency.setValueAtTime(freq * 2.756, now);
+    osc3.connect(shimmerGain);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc3.start(now);
+    osc1.stop(now + 2.2);
+    osc2.stop(now + 1.2);
+    osc3.stop(now + 0.8);
+  }
+
+  // Interactive tuned carillon bells (pentatonic C5 major)
+  const bells = [
+    { x: 195, y: HEIGHT - 260, r: 22, note: "C5", freq: 523.25, color: "#5eead4", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+    { x: 325, y: HEIGHT - 395, r: 20, note: "D5", freq: 587.33, color: "#7dd3fc", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+    { x: 480, y: HEIGHT - 318, r: 24, note: "E5", freq: 659.25, color: "#ff8fab", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+    { x: 640, y: HEIGHT - 400, r: 20, note: "G5", freq: 783.99, color: "#ffd166", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+    { x: 762, y: HEIGHT - 270, r: 22, note: "A5", freq: 880.00, color: "#c084fc", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+  ];
+
+  // Expanding sound-wave rings & floating note particles
+  const soundWaves = [];
+  const noteParticles = [];
+  let lastNotePlayed = "";
+  let lastNoteTimer = 0;
+
+  function ringBell(bell, pushDir = 1) {
+    bell.swingVel += pushDir * 7.5;
+    bell.glow = 1.0;
+    bell.cooldown = 0.32;
+    playBellSound(bell.freq);
+
+    lastNotePlayed = bell.note;
+    lastNoteTimer = 2.0;
+
+    soundWaves.push({
+      x: bell.x,
+      y: bell.y,
+      r: bell.r * 0.7,
+      maxR: 135,
+      color: bell.color,
+      life: 1.0,
+    });
+
+    noteParticles.push({
+      x: bell.x + (Math.random() - 0.5) * 14,
+      y: bell.y - bell.r,
+      vy: -42 - Math.random() * 18,
+      vx: (Math.random() - 0.5) * 24,
+      char: Math.random() > 0.5 ? "♪" : "♫",
+      color: bell.color,
+      life: 1.4,
+      maxLife: 1.4,
+    });
+  }
+
+  // Click/tap directly on a bell to ring it
+  canvas.addEventListener("pointerdown", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = WIDTH / rect.width;
+    const scaleY = HEIGHT / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+
+    for (const bell of bells) {
+      if (Math.hypot(mx - bell.x, my - bell.y) <= bell.r + 16) {
+        const dir = mx < bell.x ? 1 : -1;
+        ringBell(bell, dir);
+      }
+    }
+  });
+
   // Small glowing sea anemones resting on platforms
   const anemones = [
     { x: 145, y: HEIGHT - 175, color: "#ff8fab", phase: 0.3 },
@@ -349,6 +472,52 @@
       if (b.life <= 0) {
         trailBubbles.splice(i, 1);
       }
+    }
+
+    // Update bells (pendulum spring physics + player collision)
+    for (const bell of bells) {
+      if (bell.cooldown > 0) bell.cooldown -= dt;
+
+      // Damped harmonic pendulum swing
+      const springForce = -28 * bell.swing;
+      bell.swingVel += springForce * dt;
+      bell.swingVel *= Math.exp(-2.8 * dt);
+      bell.swing += bell.swingVel * dt;
+
+      // Fade glow
+      bell.glow = Math.max(0, bell.glow - dt * 1.15);
+
+      // Player touching bell triggers chime
+      if (bell.cooldown <= 0) {
+        const dx = bell.x - player.x;
+        const dy = bell.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < bell.r + 22) {
+          const dir = player.vx >= 0 ? 1 : -1;
+          ringBell(bell, dir);
+        }
+      }
+    }
+
+    // Update sound-wave rings
+    for (let i = soundWaves.length - 1; i >= 0; i--) {
+      const w = soundWaves[i];
+      w.r += 115 * dt;
+      w.life -= dt * 0.95;
+      if (w.life <= 0) soundWaves.splice(i, 1);
+    }
+
+    // Update floating note particles
+    for (let i = noteParticles.length - 1; i >= 0; i--) {
+      const n = noteParticles[i];
+      n.x += n.vx * dt;
+      n.y += n.vy * dt;
+      n.life -= dt;
+      if (n.life <= 0) noteParticles.splice(i, 1);
+    }
+
+    if (lastNoteTimer > 0) {
+      lastNoteTimer = Math.max(0, lastNoteTimer - dt);
     }
 
     // Coral vent bubble emitters
@@ -851,8 +1020,120 @@
     const time = now / 1000;
 
     update(dt, time);
+  function drawBells(time) {
+    // Sound-wave rings behind bells
+    for (const w of soundWaves) {
+      ctx.save();
+      ctx.strokeStyle = w.color;
+      ctx.globalAlpha = Math.max(0, w.life * 0.72);
+      ctx.lineWidth = 3 * w.life + 1;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const bell of bells) {
+      ctx.save();
+      // Suspension cord from surface
+      ctx.strokeStyle = "rgba(186, 255, 250, 0.25)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(bell.x, 0);
+      ctx.lineTo(bell.x, bell.y - bell.r - 4);
+      ctx.stroke();
+
+      // Bell pivot at top hook
+      ctx.translate(bell.x, bell.y - bell.r);
+      ctx.rotate(bell.swing);
+
+      // Idle subtle breathing glow + strong ring glow
+      const pulse = 0.22 + 0.1 * Math.sin(time * 2.5 + bell.freq * 0.01) + bell.glow * 0.65;
+      const aura = ctx.createRadialGradient(0, bell.r, 4, 0, bell.r, bell.r * 2.4);
+      aura.addColorStop(0, bell.color + Math.round(Math.min(1, pulse) * 200).toString(16).padStart(2, "0"));
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, bell.r, bell.r * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Top loop
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Bell dome
+      const bellGrad = ctx.createLinearGradient(-bell.r, 0, bell.r, bell.r * 1.9);
+      bellGrad.addColorStop(0, "#fff8dc");
+      bellGrad.addColorStop(0.5, bell.color);
+      bellGrad.addColorStop(1, "#0f2e3d");
+      ctx.fillStyle = bellGrad;
+      ctx.beginPath();
+      ctx.moveTo(-bell.r * 0.55, 6);
+      ctx.quadraticCurveTo(0, -2, bell.r * 0.55, 6);
+      ctx.quadraticCurveTo(bell.r * 0.85, bell.r * 1.15, bell.r, bell.r * 1.65);
+      ctx.lineTo(-bell.r, bell.r * 1.65);
+      ctx.quadraticCurveTo(-bell.r * 0.85, bell.r * 1.15, -bell.r * 0.55, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Rim highlight
+      ctx.strokeStyle = bell.glow > 0.2 ? "#ffffff" : "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Clapper
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath();
+      ctx.arc(bell.swing * 6, bell.r * 1.78, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Note label
+      ctx.fillStyle = "#04131f";
+      ctx.font = "bold 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(bell.note, 0, bell.r * 1.05);
+
+      ctx.restore();
+    }
+
+    // Floating musical notes
+    for (const n of noteParticles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, n.life / n.maxLife);
+      ctx.fillStyle = n.color;
+      ctx.font = "bold 20px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(n.char, n.x, n.y);
+      ctx.restore();
+    }
+
+    // Subtle last-note HUD pill inside canvas
+    if (lastNoteTimer > 0 && lastNotePlayed) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, lastNoteTimer);
+      ctx.fillStyle = "rgba(4, 19, 31, 0.65)";
+      ctx.strokeStyle = "rgba(94, 234, 212, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(16, 16, 108, 30, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e6f7f9";
+      ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`♪ Note: ${lastNotePlayed}`, 70, 31);
+      ctx.restore();
+    }
+  }
+
     drawOceanBackground(time);
     drawBubbles();
+    drawBells(time);
     drawPlayer();
 
     // Subtle underwater vignette for depth
