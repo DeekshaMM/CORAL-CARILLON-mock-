@@ -2,6 +2,92 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  // Phase 19: Game Interface State & Overlay Elements
+  let gameState = "menu"; // "menu" | "playing" | "paused" | "victory"
+  const mainMenuEl = document.getElementById("mainMenu");
+  const levelSelectEl = document.getElementById("levelSelectMenu");
+  const pauseMenuEl = document.getElementById("pauseMenu");
+  const victoryMenuEl = document.getElementById("victoryMenu");
+
+  function showOverlay(el) {
+    [mainMenuEl, levelSelectEl, pauseMenuEl, victoryMenuEl].forEach((m) => {
+      if (m) m.classList.toggle("hidden", m !== el);
+    });
+  }
+
+  function updateLevelButtons() {
+    const b2 = document.getElementById("btnLvl2");
+    const b3 = document.getElementById("btnLvl3");
+    if (b2) {
+      b2.disabled = unlockedLevel < 2;
+      b2.textContent = unlockedLevel >= 2 ? "2 — Tidal Resonance" : "2 — Tidal Resonance (Locked)";
+    }
+    if (b3) {
+      b3.disabled = unlockedLevel < 3;
+      b3.textContent = unlockedLevel >= 3 ? "3 — Abyssal Symphony" : "3 — Abyssal Symphony (Locked)";
+    }
+  }
+
+  document.getElementById("btnPlay")?.addEventListener("click", () => {
+    startBackgroundMusic();
+    loadLevel(1);
+    gameState = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("btnOpenLevels")?.addEventListener("click", () => {
+    updateLevelButtons();
+    showOverlay(levelSelectEl);
+  });
+  document.getElementById("btnBackMenu")?.addEventListener("click", () => showOverlay(mainMenuEl));
+  document.getElementById("btnLvl1")?.addEventListener("click", () => {
+    startBackgroundMusic();
+    loadLevel(1);
+    gameState = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("btnLvl2")?.addEventListener("click", () => {
+    if (unlockedLevel >= 2) {
+      startBackgroundMusic();
+      loadLevel(2);
+      gameState = "playing";
+      showOverlay(null);
+    }
+  });
+  document.getElementById("btnLvl3")?.addEventListener("click", () => {
+    if (unlockedLevel >= 3) {
+      startBackgroundMusic();
+      loadLevel(3);
+      gameState = "playing";
+      showOverlay(null);
+    }
+  });
+  document.getElementById("btnResume")?.addEventListener("click", () => {
+    gameState = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("btnRestart")?.addEventListener("click", () => {
+    loadLevel(currentLevel);
+    gameState = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("btnPauseLevels")?.addEventListener("click", () => {
+    updateLevelButtons();
+    showOverlay(levelSelectEl);
+  });
+  document.getElementById("btnPauseMenu")?.addEventListener("click", () => {
+    gameState = "menu";
+    showOverlay(mainMenuEl);
+  });
+  document.getElementById("btnVictoryReplay")?.addEventListener("click", () => {
+    loadLevel(1);
+    gameState = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("btnVictoryMenu")?.addEventListener("click", () => {
+    gameState = "menu";
+    showOverlay(mainMenuEl);
+  });
+
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
   const SEAFLOOR_BASE = HEIGHT - 78;
@@ -37,6 +123,16 @@
   let jumpHeld = false;
 
   window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyP" || e.code === "Escape") {
+      if (gameState === "playing") {
+        gameState = "paused";
+        showOverlay(pauseMenuEl);
+      } else if (gameState === "paused") {
+        gameState = "playing";
+        showOverlay(null);
+      }
+      return;
+    }
     if (e.code === "KeyM") {
       toggleBackgroundMusic();
       return;
@@ -931,6 +1027,10 @@
       }
       playUnlockChord();
       spawnBubbleBurst(player.x, player.y, 16);
+      if (currentLevel === 3) {
+        gameState = "victory";
+        showOverlay(victoryMenuEl);
+      }
     }
 
     // Screen horizontal bounds
@@ -1578,7 +1678,9 @@
     lastTime = now;
     const time = now / 1000;
 
-    update(dt, time);
+    if (gameState === "playing") {
+      update(dt, time);
+    }
   function drawBells(time) {
     // Phase 13: Glowing harmonic resonance filaments connecting Level 3 bells
     if (currentLevel === 3) {
