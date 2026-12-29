@@ -90,57 +90,88 @@
     bubbleTimer: 0,
   };
 
-  // Ambient rising bubbles
-  const bubbles = Array.from({ length: 28 }, (_, i) => ({
+  // Ambient rising bubbles (two layers: foreground glossy + distant micro)
+  const bubbles = Array.from({ length: 44 }, (_, i) => ({
     x: Math.random() * WIDTH,
     y: Math.random() * HEIGHT,
-    r: 2 + Math.random() * 5.5,
-    speed: 22 + Math.random() * 44,
+    r: i < 20 ? 1.2 + Math.random() * 2.2 : 2.8 + Math.random() * 5.2,
+    speed: i < 20 ? 14 + Math.random() * 22 : 24 + Math.random() * 44,
     wobblePhase: Math.random() * Math.PI * 2,
-    wobbleSpeed: 1.2 + Math.random() * 1.8,
-    alpha: 0.2 + Math.random() * 0.35,
+    wobbleSpeed: 1.0 + Math.random() * 2.0,
+    alpha: i < 20 ? 0.14 + Math.random() * 0.2 : 0.22 + Math.random() * 0.35,
     id: i,
   }));
+
+  // Bubble vents anchored near glowing coral reefs
+  const bubbleVents = [
+    { x: 132, timer: 0.2, rate: 0.38 },
+    { x: 422, timer: 0.4, rate: 0.5 },
+    { x: 662, timer: 0.1, rate: 0.42 },
+    { x: 865, timer: 0.3, rate: 0.46 },
+  ];
 
   // Player-emitted bubbles
   const trailBubbles = [];
 
-  // Floating plankton / motes
-  const motes = Array.from({ length: 40 }, () => ({
+  // Bioluminescent drifting spores / plankton
+  const motes = Array.from({ length: 58 }, (_, i) => ({
     x: Math.random() * WIDTH,
-    y: Math.random() * (HEIGHT - 90),
-    r: 0.8 + Math.random() * 1.8,
-    driftX: -8 + Math.random() * 16,
-    driftY: -6 + Math.random() * 12,
+    y: Math.random() * (HEIGHT - 80),
+    r: 0.8 + Math.random() * 2.2,
+    driftX: -9 + Math.random() * 18,
+    driftY: -7 + Math.random() * 14,
     phase: Math.random() * Math.PI * 2,
+    color:
+      i % 5 === 0
+        ? "255, 166, 158"
+        : i % 3 === 0
+        ? "94, 234, 212"
+        : "186, 255, 250",
   }));
 
   // Sunbeams
   const sunbeams = [
-    { x: 140, width: 110, speed: 0.35, phase: 0.2, alpha: 0.08 },
-    { x: 340, width: 150, speed: 0.28, phase: 1.4, alpha: 0.1 },
-    { x: 560, width: 95, speed: 0.42, phase: 2.8, alpha: 0.07 },
-    { x: 760, width: 135, speed: 0.31, phase: 4.1, alpha: 0.09 },
+    { x: 110, width: 115, speed: 0.35, phase: 0.2, alpha: 0.085 },
+    { x: 310, width: 165, speed: 0.28, phase: 1.4, alpha: 0.11 },
+    { x: 540, width: 105, speed: 0.42, phase: 2.8, alpha: 0.075 },
+    { x: 745, width: 145, speed: 0.31, phase: 4.1, alpha: 0.095 },
   ];
 
-  // Swaying kelp strands
+  // Swaying kelp strands with leaf blades
   const kelpStrands = [
-    { x: 64, height: 140, segments: 7, color: "#115e59", phase: 0.0 },
-    { x: 92, height: 110, segments: 6, color: "#0f766e", phase: 1.2 },
-    { x: 175, height: 125, segments: 6, color: "#134e4a", phase: 2.1 },
-    { x: 790, height: 130, segments: 6, color: "#115e59", phase: 0.7 },
-    { x: 830, height: 155, segments: 7, color: "#0f766e", phase: 1.9 },
-    { x: 895, height: 115, segments: 6, color: "#134e4a", phase: 3.1 },
+    { x: 54, height: 155, segments: 7, color: "#0f766e", glow: "#2dd4bf", phase: 0.0 },
+    { x: 86, height: 120, segments: 6, color: "#115e59", glow: "#5eead4", phase: 1.2 },
+    { x: 175, height: 135, segments: 6, color: "#134e4a", glow: "#2dd4bf", phase: 2.1 },
+    { x: 782, height: 140, segments: 6, color: "#115e59", glow: "#5eead4", phase: 0.7 },
+    { x: 825, height: 170, segments: 7, color: "#0f766e", glow: "#2dd4bf", phase: 1.9 },
+    { x: 902, height: 125, segments: 6, color: "#134e4a", glow: "#5eead4", phase: 3.1 },
   ];
 
-  // Decorative coral silhouettes
+  // Seagrass tufts along the seabed
+  const seaGrass = Array.from({ length: 24 }, (_, i) => ({
+    x: 22 + i * 40 + (Math.sin(i * 3.1) * 10),
+    height: 18 + (i % 4) * 9,
+    phase: i * 0.7,
+    hue: i % 3 === 0 ? "#2dd4bf" : i % 2 === 0 ? "#14b8a6" : "#0d9488",
+  }));
+
+  // Glowing coral reefs (branching, fan, and tube types)
   const corals = [
-    { x: 130, scale: 1.0, color: "#f07167", branches: 3 },
-    { x: 255, scale: 0.72, color: "#f4a261", branches: 2 },
-    { x: 420, scale: 0.65, color: "#e76f51", branches: 3 },
-    { x: 660, scale: 0.8, color: "#ff8c7a", branches: 3 },
-    { x: 745, scale: 0.6, color: "#f4a261", branches: 2 },
-    { x: 865, scale: 0.9, color: "#e76f51", branches: 3 },
+    { x: 132, scale: 1.08, color: "#ff758f", glow: "#ff8fab", branches: 3, type: "branch", phase: 0.2 },
+    { x: 255, scale: 0.8, color: "#ffb703", glow: "#ffd166", branches: 2, type: "tube", phase: 1.1 },
+    { x: 350, scale: 0.72, color: "#c084fc", glow: "#e9d5ff", branches: 3, type: "fan", phase: 2.0 },
+    { x: 422, scale: 0.82, color: "#ff8c7a", glow: "#ffb3a7", branches: 3, type: "branch", phase: 2.7 },
+    { x: 545, scale: 0.7, color: "#38bdf8", glow: "#7dd3fc", branches: 2, type: "tube", phase: 0.8 },
+    { x: 662, scale: 0.9, color: "#ff758f", glow: "#ffa6b8", branches: 3, type: "fan", phase: 3.5 },
+    { x: 745, scale: 0.72, color: "#f4a261", glow: "#ffd166", branches: 2, type: "branch", phase: 1.6 },
+    { x: 865, scale: 1.0, color: "#5eead4", glow: "#99f6e4", branches: 3, type: "tube", phase: 2.4 },
+  ];
+
+  // Small glowing sea anemones resting on platforms
+  const anemones = [
+    { x: 145, y: HEIGHT - 175, color: "#ff8fab", phase: 0.3 },
+    { x: 430, y: HEIGHT - 235, color: "#7dd3fc", phase: 1.5 },
+    { x: 810, y: HEIGHT - 185, color: "#ffd166", phase: 2.6 },
   ];
 
   function spawnBubbleBurst(x, y, count) {
@@ -320,6 +351,23 @@
       }
     }
 
+    // Coral vent bubble emitters
+    for (const v of bubbleVents) {
+      v.timer -= dt;
+      if (v.timer <= 0) {
+        v.timer = v.rate + Math.random() * 0.35;
+        trailBubbles.push({
+          x: v.x + (Math.random() - 0.5) * 14,
+          y: getGroundY(v.x) - 18,
+          r: 1.8 + Math.random() * 3.2,
+          vy: -32 - Math.random() * 30,
+          vx: (Math.random() - 0.5) * 10,
+          life: 2.6 + Math.random() * 1.4,
+          maxLife: 4.0,
+        });
+      }
+    }
+
     // Update ambient bubbles
     for (const b of bubbles) {
       b.y -= b.speed * dt;
@@ -394,39 +442,98 @@
     ctx.closePath();
     ctx.fill();
 
-    // Floating plankton / motes
+    // Animated surface caustic ripples
+    ctx.save();
+    ctx.strokeStyle = "rgba(186, 255, 250, 0.16)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const yBase = 18 + i * 16;
+      ctx.beginPath();
+      for (let x = 0; x <= WIDTH; x += 28) {
+        const wave = Math.sin(x * 0.015 + time * (1.1 + i * 0.18) + i) * 5;
+        if (x === 0) ctx.moveTo(x, yBase + wave);
+        else ctx.lineTo(x, yBase + wave);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Bioluminescent drifting spores / motes
     for (const m of motes) {
-      const twinkle = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 2 + m.phase));
-      ctx.fillStyle = `rgba(207, 250, 254, ${twinkle})`;
+      const twinkle = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 2.2 + m.phase));
+      ctx.fillStyle = `rgba(${m.color}, ${twinkle})`;
       ctx.beginPath();
       ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Swaying kelp behind seafloor front
+    // Swaying kelp with leaf blades
     for (const k of kelpStrands) {
+      ctx.save();
       ctx.strokeStyle = k.color;
       ctx.lineWidth = 7;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(k.x, SEAFLOOR_BASE + 14);
+      const baseY = getGroundY(k.x) + 8;
+      ctx.moveTo(k.x, baseY);
       const segH = k.height / k.segments;
       let px = k.x;
-      let py = SEAFLOOR_BASE + 14;
+      let py = baseY;
       for (let i = 1; i <= k.segments; i++) {
         const sway = Math.sin(time * 1.6 + k.phase + i * 0.55) * (i * 4.5);
         const nx = k.x + sway;
-        const ny = SEAFLOOR_BASE + 14 - segH * i;
+        const ny = baseY - segH * i;
         ctx.quadraticCurveTo(px, (py + ny) * 0.5, nx, ny);
+
+        // Side leaf blades
+        if (i > 1 && i < k.segments) {
+          const dir = i % 2 === 0 ? 1 : -1;
+          ctx.save();
+          ctx.fillStyle = i % 2 === 0 ? k.glow : k.color;
+          ctx.globalAlpha = 0.65;
+          ctx.beginPath();
+          ctx.ellipse(
+            nx + dir * 10,
+            ny,
+            11,
+            4,
+            dir * 0.45 + Math.sin(time * 2 + i) * 0.12,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+          ctx.restore();
+        }
         px = nx;
         py = ny;
       }
       ctx.stroke();
+      ctx.restore();
     }
 
-    // Decorative branching coral
+    // Glowing coral reefs
     for (const c of corals) {
-      drawCoral(c.x, SEAFLOOR_BASE + 10, c.scale, c.color, c.branches);
+      drawCoral(c, getGroundY(c.x) + 8, time);
+    }
+
+    // Seagrass tufts along the seabed
+    for (const g of seaGrass) {
+      const gy = getGroundY(g.x) + 6;
+      const sway = Math.sin(time * 2.1 + g.phase) * 7;
+      ctx.strokeStyle = g.hue;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      for (let b = -1; b <= 1; b++) {
+        ctx.beginPath();
+        ctx.moveTo(g.x + b * 4, gy);
+        ctx.quadraticCurveTo(
+          g.x + b * 6 + sway * 0.5,
+          gy - g.height * 0.55,
+          g.x + b * 9 + sway,
+          gy - g.height + Math.abs(b) * 4
+        );
+        ctx.stroke();
+      }
     }
 
     // Sandy seabed foreground
@@ -444,9 +551,9 @@
     ctx.closePath();
     ctx.fill();
 
-    // Subtle rim highlight along seabed crest
-    ctx.strokeStyle = "rgba(94, 234, 212, 0.25)";
-    ctx.lineWidth = 2;
+    // Subtle caustic rim highlight along seabed crest
+    ctx.strokeStyle = "rgba(94, 234, 212, 0.32)";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     for (let x = 0; x <= WIDTH; x += 20) {
       const dune = getGroundY(x);
@@ -455,8 +562,36 @@
     }
     ctx.stroke();
 
-    // Draw solid underwater platforms
+    // Draw solid underwater platforms & glowing anemones
     drawPlatforms();
+    drawAnemones(time);
+  }
+
+  function drawAnemones(time) {
+    for (const a of anemones) {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+
+      const glow = ctx.createRadialGradient(0, -6, 2, 0, -6, 22);
+      glow.addColorStop(0, a.color + "55");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, -6, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = a.color;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      for (let i = -2; i <= 2; i++) {
+        const sway = Math.sin(time * 2.6 + a.phase + i * 0.6) * 3.5;
+        ctx.beginPath();
+        ctx.moveTo(i * 3.2, 0);
+        ctx.quadraticCurveTo(i * 4.5 + sway, -9, i * 5.2 + sway, -15 + Math.abs(i) * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   function drawPlatforms() {
@@ -493,45 +628,107 @@
     }
   }
 
-  function drawCoral(x, baseY, scale, color, branches) {
+  function drawCoral(c, baseY, time) {
+    const pulse = 0.72 + 0.28 * Math.sin(time * 2.0 + c.phase);
     ctx.save();
-    ctx.translate(x, baseY);
-    ctx.scale(scale, scale);
-    ctx.strokeStyle = color;
-    ctx.lineCap = "round";
-    ctx.lineWidth = 9;
+    ctx.translate(c.x, baseY);
+    ctx.scale(c.scale, c.scale);
 
-    // Main stem
+    // Bioluminescent coral reef aura
+    const aura = ctx.createRadialGradient(0, -34, 6, 0, -34, 66);
+    aura.addColorStop(0, c.glow + Math.round(pulse * 72).toString(16).padStart(2, "0"));
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-4, -28, 0, -56);
-    ctx.stroke();
+    ctx.arc(0, -34, 66, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Side branches
-    ctx.lineWidth = 6.5;
-    if (branches >= 2) {
+    ctx.strokeStyle = c.color;
+    ctx.lineCap = "round";
+
+    if (c.type === "tube") {
+      // Tube coral cluster
+      const tubes = [
+        { x: -16, h: 42, w: 11 },
+        { x: -3, h: 62, w: 13 },
+        { x: 12, h: 48, w: 11 },
+        { x: 24, h: 34, w: 9 },
+      ];
+      for (const t of tubes) {
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.roundRect(t.x - t.w * 0.5, -t.h, t.w, t.h, [t.w * 0.5, t.w * 0.5, 2, 2]);
+        ctx.fill();
+        ctx.fillStyle = c.glow;
+        ctx.globalAlpha = 0.75 * pulse;
+        ctx.beginPath();
+        ctx.ellipse(t.x, -t.h + 2, t.w * 0.36, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    } else if (c.type === "fan") {
+      // Glowing fan coral
+      ctx.lineWidth = 4;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(i * 6, -34, i * 13, -58 + Math.abs(i) * 5);
+        ctx.stroke();
+
+        ctx.fillStyle = c.glow;
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.arc(i * 13, -58 + Math.abs(i) * 5, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      // Branching coral with glowing tips
+      ctx.lineWidth = 9;
       ctx.beginPath();
-      ctx.moveTo(-1, -24);
-      ctx.quadraticCurveTo(-22, -32, -26, -54);
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-4, -28, 0, -56);
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.moveTo(1, -30);
-      ctx.quadraticCurveTo(20, -38, 24, -58);
-      ctx.stroke();
+      const tips = [[0, -56]];
+      ctx.lineWidth = 6.5;
+      if (c.branches >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(-1, -24);
+        ctx.quadraticCurveTo(-22, -32, -26, -54);
+        ctx.stroke();
+        tips.push([-26, -54]);
+
+        ctx.beginPath();
+        ctx.moveTo(1, -30);
+        ctx.quadraticCurveTo(20, -38, 24, -58);
+        ctx.stroke();
+        tips.push([24, -58]);
+      }
+      if (c.branches >= 3) {
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        ctx.moveTo(-12, -34);
+        ctx.quadraticCurveTo(-12, -52, -14, -68);
+        ctx.stroke();
+        tips.push([-14, -68]);
+
+        ctx.beginPath();
+        ctx.moveTo(10, -40);
+        ctx.quadraticCurveTo(10, -56, 12, -72);
+        ctx.stroke();
+        tips.push([12, -72]);
+      }
+      ctx.fillStyle = c.glow;
+      ctx.globalAlpha = 0.85 * pulse;
+      for (const [tx, ty] of tips) {
+        ctx.beginPath();
+        ctx.arc(tx, ty, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
-    if (branches >= 3) {
-      ctx.lineWidth = 5.5;
-      ctx.beginPath();
-      ctx.moveTo(-12, -34);
-      ctx.quadraticCurveTo(-12, -52, -14, -68);
-      ctx.stroke();
 
-      ctx.beginPath();
-      ctx.moveTo(10, -40);
-      ctx.quadraticCurveTo(10, -56, 12, -72);
-      ctx.stroke();
-    }
     ctx.restore();
   }
 
@@ -656,7 +853,21 @@
     update(dt, time);
     drawOceanBackground(time);
     drawBubbles();
-    drawPlayer(time);
+    drawPlayer();
+
+    // Subtle underwater vignette for depth
+    const vig = ctx.createRadialGradient(
+      WIDTH * 0.5,
+      HEIGHT * 0.45,
+      WIDTH * 0.28,
+      WIDTH * 0.5,
+      HEIGHT * 0.5,
+      WIDTH * 0.65
+    );
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, "rgba(2, 14, 24, 0.38)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     requestAnimationFrame(loop);
   }
