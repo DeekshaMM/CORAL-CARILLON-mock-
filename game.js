@@ -295,6 +295,14 @@
     osc3.stop(now + 0.8);
   }
 
+  // Phase 13: Connected harmonic bell links for Level 3 (index pairs)
+  const bellLinks = [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [0, 2],
+  ];
+
   // Level 1: Two interactive tuned bells (C5 -> G5)
   const bells = [
     { x: 282, y: HEIGHT - 260, r: 24, note: "C5", freq: 523.25, color: "#5eead4", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
@@ -431,6 +439,32 @@
 
     lastNotePlayed = bell.note;
     lastNoteTimer = 2.0;
+
+    // Phase 13: Sympathetic harmonic resonance echo on connected bells in Level 3
+    if (currentLevel === 3 && bell.cooldown >= 0.3) {
+      const idx = bells.indexOf(bell);
+      for (const [a, b] of bellLinks) {
+        if (a === idx || b === idx) {
+          const partnerIdx = a === idx ? b : a;
+          const partner = bells[partnerIdx];
+          if (partner) {
+            setTimeout(() => {
+              partner.swingVel += pushDir * 3.0;
+              partner.glow = Math.max(partner.glow, 0.75);
+              playBellSound(partner.freq * 1.5); // harmonious fifth overtone echo
+              soundWaves.push({
+                x: partner.x,
+                y: partner.y,
+                r: partner.r * 0.6,
+                maxR: 95,
+                color: partner.color,
+                life: 0.75,
+              });
+            }, 220);
+          }
+        }
+      }
+    }
 
     // Chord puzzle progression check
     if (!puzzleSolved) {
@@ -1403,6 +1437,27 @@
 
     update(dt, time);
   function drawBells(time) {
+    // Phase 13: Glowing harmonic resonance filaments connecting Level 3 bells
+    if (currentLevel === 3) {
+      for (const [a, b] of bellLinks) {
+        const ba = bells[a];
+        const bb = bells[b];
+        if (!ba || !bb) continue;
+        const energy = Math.min(1, 0.25 + (ba.glow + bb.glow) * 0.55);
+        ctx.save();
+        ctx.strokeStyle = ba.color;
+        ctx.globalAlpha = energy;
+        ctx.lineWidth = 1.6 + (ba.glow + bb.glow) * 1.8;
+        ctx.beginPath();
+        const midX = (ba.x + bb.x) * 0.5;
+        const midY = (ba.y + bb.y) * 0.5 + Math.sin(time * 3 + a) * 10;
+        ctx.moveTo(ba.x, ba.y);
+        ctx.quadraticCurveTo(midX, midY, bb.x, bb.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Sound-wave rings behind bells
     for (const w of soundWaves) {
       ctx.save();
