@@ -28,6 +28,8 @@
     "KeyA",
     "KeyS",
     "KeyD",
+    "KeyQ",
+    "KeyE",
     "Space",
   ]);
 
@@ -671,6 +673,10 @@
         const offset = (player.x - crystalBeam.cx) / crystalBeam.halfLen; // -1..1
         torque += offset * 2.2;
       }
+      // Phase 10: Manual crystal balance controls (Q / E)
+      if (keys.has("KeyQ")) torque -= 2.6;
+      if (keys.has("KeyE")) torque += 2.6;
+
       crystalBeam.tiltVel += torque * dt;
       crystalBeam.tiltVel *= Math.exp(-3.4 * dt);
       crystalBeam.tilt += crystalBeam.tiltVel * dt;
@@ -1659,6 +1665,25 @@
       ctx.globalAlpha = 1;
     }
 
+    ctx.restore();
+
+    // Balance stability meter above fulcrum
+    const pct = Math.round((balanced ? 1 : balanceProgress) * 100);
+    const stable = Math.abs(tilt) < 0.065;
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 19, 31, 0.72)";
+    ctx.strokeStyle = balanced ? "#ffd166" : stable ? "#5eead4" : "#ff8fab";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(cx - 56, cy - 58, 112, 22, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = balanced ? "#ffd166" : stable ? "#99f6e4" : "#ffb3c1";
+    ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(balanced ? "STABLE ✓" : `STABILITY ${pct}%`, cx, cy - 47);
     ctx.restore();
 
     // Balance progress ring below fulcrum
