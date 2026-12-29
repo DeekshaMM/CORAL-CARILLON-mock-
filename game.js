@@ -249,6 +249,22 @@
   let levelComplete = false;
   let wrongFlashTimer = 0;
 
+  // Phase 7: Crystal Balancing Beam
+  const crystalBeam = {
+    cx: 448,
+    cy: HEIGHT - 122,
+    halfLen: 72,
+    thickness: 14,
+    tilt: 0.19, // starts slightly tilted so player balances it
+    tiltVel: 0,
+    balanceProgress: 0, // 0..1
+    balanced: false,
+  };
+
+  function isGateUnlocked() {
+    return puzzleSolved && crystalBeam.balanced;
+  }
+
   const acousticGate = {
     x: WIDTH - 94,
     y: 120,
@@ -288,6 +304,10 @@
     puzzleSolved = false;
     levelComplete = false;
     wrongFlashTimer = 0;
+    crystalBeam.tilt = 0.19;
+    crystalBeam.tiltVel = 0;
+    crystalBeam.balanceProgress = 0;
+    crystalBeam.balanced = false;
     player.x = 90;
     player.y = getGroundY(90) - player.h * 0.5;
     player.vx = 0;
@@ -309,8 +329,12 @@
         sequenceProgress += 1;
         if (sequenceProgress === targetSequence.length) {
           puzzleSolved = true;
-          playUnlockChord();
-          spawnBubbleBurst(acousticGate.x + acousticGate.w * 0.5, acousticGate.y + acousticGate.h * 0.5, 18);
+          if (isGateUnlocked()) {
+            playUnlockChord();
+            spawnBubbleBurst(acousticGate.x + acousticGate.w * 0.5, acousticGate.y + acousticGate.h * 0.5, 18);
+          } else {
+            playBellSound(1046.5);
+          }
           for (let i = 0; i < 6; i++) {
             noteParticles.push({
               x: acousticGate.x + (Math.random() - 0.5) * 40,
@@ -465,10 +489,61 @@
     }
 
     // Acoustic gate opening animation & solid collision while locked
-    if (puzzleSolved && acousticGate.openAmount < 1) {
+    const gateUnlocked = isGateUnlocked();
+    if (gateUnlocked && acousticGate.openAmount < 1) {
       acousticGate.openAmount = Math.min(1, acousticGate.openAmount + dt * 0.75);
-    } else if (!puzzleSolved && acousticGate.openAmount > 0) {
+    } else if (!gateUnlocked && acousticGate.openAmount > 0) {
       acousticGate.openAmount = Math.max(0, acousticGate.openAmount - dt * 1.8);
+    }
+
+    // Crystal balancing beam physics & collision
+    const onBeamX =
+      player.x > crystalBeam.cx - crystalBeam.halfLen &&
+      player.x < crystalBeam.cx + crystalBeam.halfLen;
+    const beamSurfaceY =
+      crystalBeam.cy + (player.x - crystalBeam.cx) * Math.tan(crystalBeam.tilt);
+
+    let standingOnBeam = false;
+    if (
+      onBeamX &&
+      player.vy >= 0 &&
+      prevBottom <= beamSurfaceY + 14 &&
+      player.y + halfH >= beamSurfaceY
+    ) {
+      player.y = beamSurfaceY - halfH;
+      player.vy = 0;
+      player.grounded = true;
+      standingOnBeam = true;
+    }
+
+    if (!crystalBeam.balanced) {
+      let torque = -1.6 * crystalBeam.tilt; // gentle restoring spring
+      if (standingOnBeam) {
+        const offset = (player.x - crystalBeam.cx) / crystalBeam.halfLen; // -1..1
+        torque += offset * 2.2;
+      }
+      crystalBeam.tiltVel += torque * dt;
+      crystalBeam.tiltVel *= Math.exp(-3.4 * dt);
+      crystalBeam.tilt += crystalBeam.tiltVel * dt;
+      crystalBeam.tilt = Math.max(-0.28, Math.min(0.28, crystalBeam.tilt));
+
+      if (standingOnBeam && Math.abs(crystalBeam.tilt) < 0.065) {
+        crystalBeam.balanceProgress = Math.min(1, crystalBeam.balanceProgress + dt * 0.85);
+        if (crystalBeam.balanceProgress >= 1) {
+          crystalBeam.balanced = true;
+          crystalBeam.tilt = 0;
+          crystalBeam.tiltVel = 0;
+          playBellSound(659.25);
+          spawnBubbleBurst(crystalBeam.cx, crystalBeam.cy - 10, 14);
+          if (isGateUnlocked()) {
+            playUnlockChord();
+          }
+        }
+      } else {
+        crystalBeam.balanceProgress = Math.max(0, crystalBeam.balanceProgress - dt * 0.35);
+      }
+    } else {
+      crystalBeam.tilt = 0;
     }
 
     if (wrongFlashTimer > 0) {
@@ -1379,8 +1454,72 @@
     }
   }
 
+  function drawCrystalBeam(time) {
+    const { cx, cy, halfLen, thickness, tilt, balanceProgress, balanced } = crystalBeam;
+    ctx.save();
+
+    // Glowing crystal fulcrum anchored to the seabed
+    const baseY = getGroundY(cx) + 4;
+    const fGlow = ctx.createRadialGradient(cx, cy + 16, 4, cx, cy + 16, 36);
+    fGlow.addColorStop(0, balanced ? "rgba(255, 209, 102, 0.55)" : "rgba(125, 211, 252, 0.35)");
+    fGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = fGlow;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 16, 36, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = balanced ? "#ffd166" : "#38bdf8";
+    ctx.strokeStyle = "#e0f7fa";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 2);
+    ctx.lineTo(cx - 14, baseY);
+    ctx.lineTo(cx + 14, baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tilting crystal beam
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
+
+    ctx.fillStyle = balanced ? "rgba(255, 209, 102, 0.9)" : "rgba(15, 58, 76, 0.92)";
+    ctx.strokeStyle = balanced ? "#fff8dc" : "#5eead4";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-halfLen, -thickness * 0.5, halfLen * 2, thickness, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // End crystal orbs
+    const orbPulse = 0.7 + 0.3 * Math.sin(time * 4);
+    for (const side of [-1, 1]) {
+      const ox = side * (halfLen - 12);
+      ctx.fillStyle = balanced ? "#ffd166" : "#7dd3fc";
+      ctx.globalAlpha = balanced ? 1 : orbPulse;
+      ctx.beginPath();
+      ctx.arc(ox, -thickness * 0.5 - 5, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+
+    // Balance progress ring below fulcrum
+    if (!balanced && balanceProgress > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 26, 12, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * balanceProgress);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
     drawOceanBackground(time);
     drawBubbles();
+    drawCrystalBeam(time);
     drawAcousticGate(time);
     drawBells(time);
     drawPlayer();
