@@ -35,6 +35,10 @@
   let jumpHeld = false;
 
   window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyR") {
+      resetPuzzle();
+      return;
+    }
     if (MOVE_KEYS.has(e.code)) {
       e.preventDefault();
       if ((e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") && !keys.has(e.code)) {
@@ -244,6 +248,56 @@
   let lastNotePlayed = "";
   let lastNoteTimer = 0;
 
+  // Phase 5: Chord Puzzle & Acoustic Gate
+  const targetSequence = ["C5", "E5", "G5"];
+  let sequenceProgress = 0;
+  let puzzleSolved = false;
+  let wrongFlashTimer = 0;
+
+  const acousticGate = {
+    x: WIDTH - 94,
+    y: 120,
+    w: 28,
+    h: SEAFLOOR_BASE - 108,
+    openAmount: 0, // 0 = locked, 1 = fully open
+  };
+
+  function playErrorSound() {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    gain.connect(audioCtx.destination);
+    const osc = audioCtx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(165, now);
+    osc.frequency.exponentialRampToValueAtTime(125, now + 0.3);
+    osc.connect(gain);
+    osc.start(now);
+    osc.stop(now + 0.34);
+  }
+
+  function playUnlockChord() {
+    ensureAudio();
+    if (!audioCtx) return;
+    const freqs = [523.25, 659.25, 783.99, 1046.5];
+    freqs.forEach((f, idx) => {
+      setTimeout(() => playBellSound(f), idx * 120);
+    });
+  }
+
+  function resetPuzzle() {
+    sequenceProgress = 0;
+    puzzleSolved = false;
+    wrongFlashTimer = 0;
+    if (player.x > acousticGate.x - 24) {
+      player.x = acousticGate.x - 42;
+      player.vx = 0;
+    }
+  }
+
   function ringBell(bell, pushDir = 1) {
     bell.swingVel += pushDir * 7.5;
     bell.glow = 1.0;
@@ -252,6 +306,34 @@
 
     lastNotePlayed = bell.note;
     lastNoteTimer = 2.0;
+
+    // Chord puzzle progression check
+    if (!puzzleSolved) {
+      if (bell.note === targetSequence[sequenceProgress]) {
+        sequenceProgress += 1;
+        if (sequenceProgress === targetSequence.length) {
+          puzzleSolved = true;
+          playUnlockChord();
+          spawnBubbleBurst(acousticGate.x + acousticGate.w * 0.5, acousticGate.y + acousticGate.h * 0.5, 18);
+          for (let i = 0; i < 6; i++) {
+            noteParticles.push({
+              x: acousticGate.x + (Math.random() - 0.5) * 40,
+              y: acousticGate.y + 80 + Math.random() * 140,
+              vy: -45 - Math.random() * 35,
+              vx: (Math.random() - 0.5) * 35,
+              char: i % 2 === 0 ? "♪" : "♫",
+              color: "#ffd166",
+              life: 2.0,
+              maxLife: 2.0,
+            });
+          }
+        }
+      } else {
+        wrongFlashTimer = 0.55;
+        playErrorSound();
+        sequenceProgress = bell.note === targetSequence[0] ? 1 : 0;
+      }
+    }
 
     soundWaves.push({
       x: bell.x,
@@ -382,6 +464,30 @@
           player.x + halfW > p.x + p.w
         ) {
           player.x = p.x + p.w + halfW;
+          player.vx = 0;
+        }
+      }
+    }
+
+    // Acoustic gate opening animation & solid collision while locked
+    if (puzzleSolved && acousticGate.openAmount < 1) {
+      acousticGate.openAmount = Math.min(1, acousticGate.openAmount + dt * 0.75);
+    } else if (!puzzleSolved && acousticGate.openAmount > 0) {
+      acousticGate.openAmount = Math.max(0, acousticGate.openAmount - dt * 1.8);
+    }
+
+    if (wrongFlashTimer > 0) {
+      wrongFlashTimer = Math.max(0, wrongFlashTimer - dt);
+    }
+
+    if (acousticGate.openAmount < 0.7) {
+      const gateRight = acousticGate.x + acousticGate.w;
+      if (player.x + halfW > acousticGate.x && player.x - halfW < gateRight) {
+        if (player.vx > 0 && player.x < acousticGate.x) {
+          player.x = acousticGate.x - halfW;
+          player.vx = 0;
+        } else if (player.vx < 0 && player.x > gateRight) {
+          player.x = gateRight + halfW;
           player.vx = 0;
         }
       }
@@ -1131,10 +1237,133 @@
     }
   }
 
+  function drawAcousticGate(time) {
+    const lift = acousticGate.openAmount * (acousticGate.h + 20);
+    const gx = acousticGate.x;
+    const gy = acousticGate.y - lift;
+    const gw = acousticGate.w;
+    const gh = acousticGate.h;
+
+    ctx.save();
+    // Gate frame pillars (fixed)
+    ctx.fillStyle = "#103242";
+    ctx.strokeStyle = puzzleSolved ? "#ffd166" : "rgba(94, 234, 212, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(gx - 6, acousticGate.y - 12, gw + 12, 16, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sliding acoustic energy barrier
+    if (acousticGate.openAmount < 0.99) {
+      const barAlpha = 1 - acousticGate.openAmount * 0.85;
+      ctx.globalAlpha = barAlpha;
+
+      const glowColor = puzzleSolved ? "#ffd166" : "#5eead4";
+      const aura = ctx.createLinearGradient(gx - 28, gy, gx + gw + 28, gy);
+      aura.addColorStop(0, "rgba(0,0,0,0)");
+      aura.addColorStop(0.5, puzzleSolved ? "rgba(255, 209, 102, 0.35)" : "rgba(94, 234, 212, 0.28)");
+      aura.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = aura;
+      ctx.fillRect(gx - 28, gy, gw + 56, gh);
+
+      ctx.fillStyle = "rgba(8, 38, 54, 0.82)";
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(gx, gy, gw, gh, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated acoustic resonance wave inside gate
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let y = 12; y < gh - 12; y += 6) {
+        const wave = Math.sin(y * 0.08 + time * 4.5) * 6;
+        if (y === 12) ctx.moveTo(gx + gw * 0.5 + wave, gy + y);
+        else ctx.lineTo(gx + gw * 0.5 + wave, gy + y);
+      }
+      ctx.stroke();
+
+      // 3 lock rune gems matching the target chord
+      const colors = ["#5eead4", "#ff8fab", "#ffd166"];
+      targetSequence.forEach((note, idx) => {
+        const ry = gy + gh * 0.3 + idx * 52;
+        const lit = puzzleSolved || idx < sequenceProgress;
+        ctx.fillStyle = lit ? colors[idx] : "rgba(15, 46, 61, 0.9)";
+        ctx.strokeStyle = lit ? "#ffffff" : colors[idx];
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(gx + gw * 0.5, ry, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = lit ? "#04131f" : "#e6f7f9";
+        ctx.font = "bold 8px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(note, gx + gw * 0.5, ry);
+      });
+    }
+    ctx.restore();
+  }
+
+  function drawChordHUD() {
+    const boxW = 246;
+    const boxH = 44;
+    const bx = (WIDTH - boxW) * 0.5;
+    const by = 14;
+
+    ctx.save();
+    const borderCol =
+      wrongFlashTimer > 0
+        ? "rgba(255, 117, 143, 0.95)"
+        : puzzleSolved
+        ? "rgba(255, 209, 102, 0.95)"
+        : "rgba(94, 234, 212, 0.45)";
+
+    ctx.fillStyle = "rgba(4, 19, 31, 0.72)";
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = puzzleSolved ? "#ffd166" : "#b8e6ea";
+    ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(puzzleSolved ? "GATE OPEN" : "CHORD:", bx + 18, by + boxH * 0.5);
+
+    const colors = ["#5eead4", "#ff8fab", "#ffd166"];
+    targetSequence.forEach((note, idx) => {
+      const cx = bx + 92 + idx * 54;
+      const cy = by + boxH * 0.5;
+      const lit = puzzleSolved || idx < sequenceProgress;
+      ctx.fillStyle = lit ? colors[idx] : "rgba(255, 255, 255, 0.08)";
+      ctx.strokeStyle = wrongFlashTimer > 0 ? "#ff758f" : colors[idx];
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 20, cy - 13, 40, 26, 999);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = lit ? "#04131f" : "#e6f7f9";
+      ctx.font = "bold 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(note, cx, cy + 0.5);
+    });
+    ctx.restore();
+  }
+
     drawOceanBackground(time);
     drawBubbles();
+    drawAcousticGate(time);
     drawBells(time);
     drawPlayer();
+    drawChordHUD();
 
     // Subtle underwater vignette for depth
     const vig = ctx.createRadialGradient(
