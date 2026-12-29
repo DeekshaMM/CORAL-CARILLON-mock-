@@ -39,6 +39,14 @@
       resetPuzzle();
       return;
     }
+    if (e.code === "Digit1") {
+      loadLevel(1);
+      return;
+    }
+    if (e.code === "Digit2") {
+      loadLevel(2);
+      return;
+    }
     if (MOVE_KEYS.has(e.code)) {
       e.preventDefault();
       if ((e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") && !keys.has(e.code)) {
@@ -69,11 +77,30 @@
     );
   }
 
+  // Phase 8: Level management (Level 1: Coral Awakening, Level 2: Tidal Resonance)
+  let currentLevel = 1;
+
+  // Timed tidal geyser obstacles for Level 2
+  const tidalObstacles = [
+    { x: 325, w: 28, h: 175, cycle: 3.4, activeDur: 1.35, phase: 0.0, active: false, warning: false },
+    { x: 565, w: 28, h: 210, cycle: 3.8, activeDur: 1.45, phase: 1.5, active: false, warning: false },
+    { x: 745, w: 26, h: 165, cycle: 3.1, activeDur: 1.2, phase: 0.8, active: false, warning: false },
+  ];
+
   // Level 1: Coral Awakening — simple, inviting reef platforms
-  const platforms = [
+  const level1Platforms = [
     { x: 185, y: HEIGHT - 170, w: 195, h: 22, accent: "#5eead4" },
     { x: 510, y: HEIGHT - 205, w: 205, h: 22, accent: "#ffd166" },
   ];
+
+  // Level 2: Tidal Resonance — deeper stepped reef platforms
+  const level2Platforms = [
+    { x: 120, y: HEIGHT - 160, w: 155, h: 22, accent: "#38bdf8" },
+    { x: 390, y: HEIGHT - 235, w: 140, h: 22, accent: "#c084fc" },
+    { x: 615, y: HEIGHT - 190, w: 120, h: 22, accent: "#ff8fab" },
+  ];
+
+  let platforms = [...level1Platforms];
 
   // Player state
   const player = {
@@ -299,19 +326,48 @@
     });
   }
 
-  function resetPuzzle() {
+  function loadLevel(levelNum) {
+    currentLevel = levelNum;
     sequenceProgress = 0;
     puzzleSolved = false;
     levelComplete = false;
     wrongFlashTimer = 0;
-    crystalBeam.tilt = 0.19;
-    crystalBeam.tiltVel = 0;
-    crystalBeam.balanceProgress = 0;
-    crystalBeam.balanced = false;
-    player.x = 90;
-    player.y = getGroundY(90) - player.h * 0.5;
+    acousticGate.openAmount = 0;
+    player.x = 76;
+    player.y = getGroundY(76) - player.h * 0.5;
     player.vx = 0;
     player.vy = 0;
+
+    if (levelNum === 1) {
+      platforms = [...level1Platforms];
+      bells.splice(
+        0,
+        bells.length,
+        { x: 282, y: HEIGHT - 260, r: 24, note: "C5", freq: 523.25, color: "#5eead4", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+        { x: 612, y: HEIGHT - 295, r: 24, note: "G5", freq: 783.99, color: "#ffd166", swing: 0, swingVel: 0, glow: 0, cooldown: 0 }
+      );
+      targetSequence.splice(0, targetSequence.length, "C5", "G5");
+      crystalBeam.tilt = 0.19;
+      crystalBeam.tiltVel = 0;
+      crystalBeam.balanceProgress = 0;
+      crystalBeam.balanced = false;
+    } else {
+      platforms = [...level2Platforms];
+      bells.splice(
+        0,
+        bells.length,
+        { x: 198, y: HEIGHT - 245, r: 22, note: "D5", freq: 587.33, color: "#38bdf8", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+        { x: 460, y: HEIGHT - 320, r: 22, note: "G5", freq: 783.99, color: "#c084fc", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+        { x: 675, y: HEIGHT - 275, r: 22, note: "A5", freq: 880.0, color: "#ff8fab", swing: 0, swingVel: 0, glow: 0, cooldown: 0 }
+      );
+      targetSequence.splice(0, targetSequence.length, "D5", "G5", "A5");
+      crystalBeam.balanced = true;
+      crystalBeam.tilt = 0;
+    }
+  }
+
+  function resetPuzzle() {
+    loadLevel(currentLevel);
   }
 
   function ringBell(bell, pushDir = 1) {
@@ -494,6 +550,33 @@
       acousticGate.openAmount = Math.min(1, acousticGate.openAmount + dt * 0.75);
     } else if (!gateUnlocked && acousticGate.openAmount > 0) {
       acousticGate.openAmount = Math.max(0, acousticGate.openAmount - dt * 1.8);
+    }
+
+    // Level 2: Timed tidal obstacle cycle & collision detection
+    if (currentLevel === 2) {
+      for (const obs of tidalObstacles) {
+        const cyclePos = (time + obs.phase) % obs.cycle;
+        obs.active = cyclePos < obs.activeDur;
+        obs.warning = !obs.active && cyclePos > obs.cycle - 0.55;
+
+        if (obs.active) {
+          const topY = getGroundY(obs.x) - obs.h;
+          const bottomY = getGroundY(obs.x);
+          const hit =
+            player.x + halfW > obs.x &&
+            player.x - halfW < obs.x + obs.w &&
+            player.y + halfH > topY &&
+            player.y - halfH < bottomY;
+          if (hit) {
+            playErrorSound();
+            spawnBubbleBurst(player.x, player.y, 12);
+            player.x = 76;
+            player.y = getGroundY(76) - halfH;
+            player.vx = 0;
+            player.vy = 0;
+          }
+        }
+      }
     }
 
     // Crystal balancing beam physics & collision
@@ -739,12 +822,19 @@
   }
 
   function drawOceanBackground(time) {
-    // Vertical ocean gradient
+    // Vertical ocean gradient (deeper abyssal tone in Level 2)
     const bgGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    bgGrad.addColorStop(0, "#126e82");
-    bgGrad.addColorStop(0.28, "#0b4f6c");
-    bgGrad.addColorStop(0.68, "#062c43");
-    bgGrad.addColorStop(1, "#041c2c");
+    if (currentLevel === 2) {
+      bgGrad.addColorStop(0, "#0b3d59");
+      bgGrad.addColorStop(0.32, "#072a45");
+      bgGrad.addColorStop(0.7, "#041a30");
+      bgGrad.addColorStop(1, "#020e1c");
+    } else {
+      bgGrad.addColorStop(0, "#126e82");
+      bgGrad.addColorStop(0.28, "#0b4f6c");
+      bgGrad.addColorStop(0.68, "#062c43");
+      bgGrad.addColorStop(1, "#041c2c");
+    }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -1517,9 +1607,58 @@
     }
   }
 
+  function drawTidalObstacles(time) {
+    if (currentLevel !== 2) return;
+    for (const obs of tidalObstacles) {
+      const baseY = getGroundY(obs.x) + 4;
+      const topY = baseY - obs.h;
+      ctx.save();
+      if (obs.active) {
+        const g = ctx.createLinearGradient(obs.x, baseY, obs.x, topY);
+        g.addColorStop(0, "rgba(255, 117, 143, 0.85)");
+        g.addColorStop(0.5, "rgba(56, 189, 248, 0.78)");
+        g.addColorStop(1, "rgba(186, 255, 250, 0.2)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(obs.x, topY, obs.w, obs.h, [12, 12, 4, 4]);
+        ctx.fill();
+
+        // Swirling current lines
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let y = 10; y < obs.h; y += 12) {
+          const sx = obs.x + obs.w * 0.5 + Math.sin(y * 0.1 + time * 12) * 7;
+          if (y === 10) ctx.moveTo(sx, baseY - y);
+          else ctx.lineTo(sx, baseY - y);
+        }
+        ctx.stroke();
+      } else if (obs.warning) {
+        ctx.fillStyle = `rgba(255, 143, 171, ${0.22 + 0.18 * Math.sin(time * 18)})`;
+        ctx.beginPath();
+        ctx.roundRect(obs.x + 4, baseY - 26, obs.w - 8, 26, 6);
+        ctx.fill();
+      }
+
+      // Vent nozzle on seabed
+      ctx.fillStyle = "#103242";
+      ctx.strokeStyle = obs.active ? "#ff8fab" : "#38bdf8";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(obs.x - 4, baseY - 12, obs.w + 8, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
     drawOceanBackground(time);
     drawBubbles();
-    drawCrystalBeam(time);
+    if (currentLevel === 1) {
+      drawCrystalBeam(time);
+    } else {
+      drawTidalObstacles(time);
+    }
     drawAcousticGate(time);
     drawBells(time);
     drawPlayer();
