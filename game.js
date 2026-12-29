@@ -766,7 +766,7 @@
     if (
       onBeamX &&
       player.vy >= 0 &&
-      prevBottom <= beamSurfaceY + 14 &&
+      player.y + halfH - player.vy * dt <= beamSurfaceY + 14 &&
       player.y + halfH >= beamSurfaceY
     ) {
       player.y = beamSurfaceY - halfH;
