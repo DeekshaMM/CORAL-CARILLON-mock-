@@ -380,8 +380,10 @@
         { x: 675, y: HEIGHT - 275, r: 22, note: "A5", freq: 880.0, color: "#ff8fab", swing: 0, swingVel: 0, glow: 0, cooldown: 0 }
       );
       targetSequence.splice(0, targetSequence.length, "D5", "G5", "A5");
-      crystalBeam.balanced = true;
-      crystalBeam.tilt = 0;
+      crystalBeam.tilt = -0.21;
+      crystalBeam.tiltVel = 0;
+      crystalBeam.balanceProgress = 0;
+      crystalBeam.balanced = false;
     }
   }
 
@@ -1804,9 +1806,8 @@
 
     drawOceanBackground(time);
     drawBubbles();
-    if (currentLevel === 1) {
-      drawCrystalBeam(time);
-    } else {
+    drawCrystalBeam(time);
+    if (currentLevel === 2) {
       drawTidalObstacles(time);
       drawCalcifyingBarriers(time);
     }
