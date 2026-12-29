@@ -436,8 +436,10 @@
         { x: 736, y: HEIGHT - 290, r: 21, note: "A5", freq: 880.0, color: "#ffd166", swing: 0, swingVel: 0, glow: 0, cooldown: 0 }
       );
       targetSequence.splice(0, targetSequence.length, "C5", "E5", "G5", "A5");
-      crystalBeam.balanced = true;
-      crystalBeam.tilt = 0;
+      crystalBeam.tilt = -0.25;
+      crystalBeam.tiltVel = 0;
+      crystalBeam.balanceProgress = 0;
+      crystalBeam.balanced = false;
     }
   }
 
@@ -774,21 +776,28 @@
     }
 
     if (!crystalBeam.balanced) {
-      let torque = -1.6 * crystalBeam.tilt; // gentle restoring spring
+      const isFinal = currentLevel === 3;
+      let torque = (isFinal ? -1.1 : -1.6) * crystalBeam.tilt;
+      if (isFinal) {
+        // Subtle abyssal tremor making the final crystal beam extra sensitive
+        torque += Math.sin(time * 2.4) * 0.55;
+      }
       if (standingOnBeam) {
         const offset = (player.x - crystalBeam.cx) / crystalBeam.halfLen; // -1..1
-        torque += offset * 2.2;
+        torque += offset * (isFinal ? 3.4 : 2.2);
       }
-      // Phase 10: Manual crystal balance controls (Q / E)
-      if (keys.has("KeyQ")) torque -= 2.6;
-      if (keys.has("KeyE")) torque += 2.6;
+      // Manual crystal balance controls (Q / E)
+      const nudge = isFinal ? 3.6 : 2.6;
+      if (keys.has("KeyQ")) torque -= nudge;
+      if (keys.has("KeyE")) torque += nudge;
 
       crystalBeam.tiltVel += torque * dt;
-      crystalBeam.tiltVel *= Math.exp(-3.4 * dt);
+      crystalBeam.tiltVel *= Math.exp((isFinal ? -2.2 : -3.4) * dt);
       crystalBeam.tilt += crystalBeam.tiltVel * dt;
-      crystalBeam.tilt = Math.max(-0.28, Math.min(0.28, crystalBeam.tilt));
+      crystalBeam.tilt = Math.max(-0.32, Math.min(0.32, crystalBeam.tilt));
 
-      if (standingOnBeam && Math.abs(crystalBeam.tilt) < 0.065) {
+      const tolerance = isFinal ? 0.048 : 0.065;
+      if (standingOnBeam && Math.abs(crystalBeam.tilt) < tolerance) {
         crystalBeam.balanceProgress = Math.min(1, crystalBeam.balanceProgress + dt * 0.85);
         if (crystalBeam.balanceProgress >= 1) {
           crystalBeam.balanced = true;
