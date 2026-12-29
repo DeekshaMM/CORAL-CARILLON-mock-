@@ -1616,11 +1616,13 @@
   }
 
   function drawAcousticGate(time) {
-    const lift = acousticGate.openAmount * (acousticGate.h + 20);
-    const gx = acousticGate.x;
-    const gy = acousticGate.y - lift;
-    const gw = acousticGate.w;
-    const gh = acousticGate.h;
+    const isFinalGate = currentLevel === 3;
+    const gw = isFinalGate ? 44 : acousticGate.w;
+    const gh = isFinalGate ? acousticGate.h + 56 : acousticGate.h;
+    const baseGateY = isFinalGate ? acousticGate.y - 56 : acousticGate.y;
+    const lift = acousticGate.openAmount * (gh + 24);
+    const gx = isFinalGate ? acousticGate.x - 8 : acousticGate.x;
+    const gy = baseGateY - lift;
 
     ctx.save();
     // Gate frame pillars (fixed)
@@ -1664,21 +1666,23 @@
       }
       ctx.stroke();
 
-      // 2 lock rune gems matching the Level 1 chord (C5 -> G5)
-      const colors = ["#5eead4", "#ffd166"];
+      // Dynamic lock rune gems matching the current level's chord (2, 3, or 4 notes)
+      const colors = ["#5eead4", "#c084fc", "#f472b6", "#ffd166"];
+      const spacing = isFinalGate ? 62 : 66;
+      const startY = gy + gh * (isFinalGate ? 0.22 : 0.36);
       targetSequence.forEach((note, idx) => {
-        const ry = gy + gh * 0.36 + idx * 66;
+        const ry = startY + idx * spacing;
         const lit = puzzleSolved || idx < sequenceProgress;
-        ctx.fillStyle = lit ? colors[idx] : "rgba(15, 46, 61, 0.9)";
-        ctx.strokeStyle = lit ? "#ffffff" : colors[idx];
+        ctx.fillStyle = lit ? colors[idx % colors.length] : "rgba(15, 46, 61, 0.9)";
+        ctx.strokeStyle = lit ? "#ffffff" : colors[idx % colors.length];
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(gx + gw * 0.5, ry, 10, 0, Math.PI * 2);
+        ctx.arc(gx + gw * 0.5, ry, isFinalGate ? 12 : 10, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = lit ? "#04131f" : "#e6f7f9";
-        ctx.font = "bold 8px 'Segoe UI', system-ui, sans-serif";
+        ctx.font = `bold ${isFinalGate ? 9 : 8}px 'Segoe UI', system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(note, gx + gw * 0.5, ry);
@@ -1688,7 +1692,8 @@
   }
 
   function drawChordHUD() {
-    const boxW = 216;
+    const count = targetSequence.length;
+    const boxW = 104 + count * 58;
     const boxH = 44;
     const bx = (WIDTH - boxW) * 0.5;
     const by = 14;
@@ -1713,15 +1718,15 @@
     ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(puzzleSolved ? "OPEN" : "LVL 1:", bx + 20, by + boxH * 0.5);
+    ctx.fillText(puzzleSolved ? "OPEN" : `LVL ${currentLevel}:`, bx + 20, by + boxH * 0.5);
 
-    const colors = ["#5eead4", "#ffd166"];
+    const colors = ["#5eead4", "#c084fc", "#f472b6", "#ffd166"];
     targetSequence.forEach((note, idx) => {
       const cx = bx + 104 + idx * 58;
       const cy = by + boxH * 0.5;
       const lit = puzzleSolved || idx < sequenceProgress;
-      ctx.fillStyle = lit ? colors[idx] : "rgba(255, 255, 255, 0.08)";
-      ctx.strokeStyle = wrongFlashTimer > 0 ? "#ff758f" : colors[idx];
+      ctx.fillStyle = lit ? colors[idx % colors.length] : "rgba(255, 255, 255, 0.08)";
+      ctx.strokeStyle = wrongFlashTimer > 0 ? "#ff758f" : colors[idx % colors.length];
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(cx - 22, cy - 13, 44, 26, 999);
