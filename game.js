@@ -49,6 +49,10 @@
       loadLevel(2);
       return;
     }
+    if (e.code === "Digit3") {
+      loadLevel(3);
+      return;
+    }
     if (MOVE_KEYS.has(e.code)) {
       e.preventDefault();
       if ((e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") && !keys.has(e.code)) {
@@ -117,6 +121,21 @@
     { x: 120, y: HEIGHT - 160, w: 155, h: 22, accent: "#38bdf8" },
     { x: 390, y: HEIGHT - 235, w: 140, h: 22, accent: "#c084fc" },
     { x: 615, y: HEIGHT - 190, w: 120, h: 22, accent: "#ff8fab" },
+  ];
+
+  // Level 3: Abyssal Symphony — high-contrast dark reef platforms & giant glowing corals
+  const level3Platforms = [
+    { x: 110, y: HEIGHT - 155, w: 135, h: 22, accent: "#22d3ee" },
+    { x: 295, y: HEIGHT - 225, w: 135, h: 22, accent: "#c084fc" },
+    { x: 485, y: HEIGHT - 275, w: 135, h: 22, accent: "#f472b6" },
+    { x: 670, y: HEIGHT - 205, w: 135, h: 22, accent: "#ffd166" },
+  ];
+
+  const abyssalCorals = [
+    { x: 120, scale: 1.9, color: "#06b6d4", glow: "#67e8f9", branches: 3, type: "branch", phase: 0.4 },
+    { x: 310, scale: 1.75, color: "#9333ea", glow: "#d8b4fe", branches: 3, type: "fan", phase: 1.5 },
+    { x: 520, scale: 2.05, color: "#ec4899", glow: "#f9a8d4", branches: 3, type: "tube", phase: 2.3 },
+    { x: 745, scale: 1.85, color: "#f59e0b", glow: "#fde68a", branches: 3, type: "branch", phase: 3.1 },
   ];
 
   let platforms = [...level1Platforms];
@@ -370,7 +389,7 @@
       crystalBeam.tiltVel = 0;
       crystalBeam.balanceProgress = 0;
       crystalBeam.balanced = false;
-    } else {
+    } else if (levelNum === 2) {
       platforms = [...level2Platforms];
       bells.splice(
         0,
@@ -384,6 +403,19 @@
       crystalBeam.tiltVel = 0;
       crystalBeam.balanceProgress = 0;
       crystalBeam.balanced = false;
+    } else {
+      platforms = [...level3Platforms];
+      bells.splice(
+        0,
+        bells.length,
+        { x: 176, y: HEIGHT - 240, r: 21, note: "C5", freq: 523.25, color: "#22d3ee", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+        { x: 362, y: HEIGHT - 310, r: 21, note: "E5", freq: 659.25, color: "#c084fc", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+        { x: 552, y: HEIGHT - 360, r: 21, note: "G5", freq: 783.99, color: "#f472b6", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+        { x: 736, y: HEIGHT - 290, r: 21, note: "A5", freq: 880.0, color: "#ffd166", swing: 0, swingVel: 0, glow: 0, cooldown: 0 }
+      );
+      targetSequence.splice(0, targetSequence.length, "C5", "E5", "G5", "A5");
+      crystalBeam.balanced = true;
+      crystalBeam.tilt = 0;
     }
   }
 
@@ -896,9 +928,14 @@
   }
 
   function drawOceanBackground(time) {
-    // Vertical ocean gradient (deeper abyssal tone in Level 2)
+    // Vertical ocean gradient (darker in Level 2, deep abyssal in Level 3)
     const bgGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    if (currentLevel === 2) {
+    if (currentLevel === 3) {
+      bgGrad.addColorStop(0, "#051426");
+      bgGrad.addColorStop(0.32, "#030c18");
+      bgGrad.addColorStop(0.7, "#020710");
+      bgGrad.addColorStop(1, "#01040a");
+    } else if (currentLevel === 2) {
       bgGrad.addColorStop(0, "#0b3d59");
       bgGrad.addColorStop(0.32, "#072a45");
       bgGrad.addColorStop(0.7, "#041a30");
@@ -1024,8 +1061,9 @@
       ctx.restore();
     }
 
-    // Glowing coral reefs
-    for (const c of corals) {
+    // Glowing coral reefs (giant bioluminescent corals in Level 3)
+    const activeCorals = currentLevel === 3 ? abyssalCorals : corals;
+    for (const c of activeCorals) {
       drawCoral(c, getGroundY(c.x) + 8, time);
     }
 
