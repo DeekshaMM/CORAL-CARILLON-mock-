@@ -46,11 +46,18 @@
       return;
     }
     if (e.code === "Digit2") {
-      loadLevel(2);
+      if (unlockedLevel >= 2) loadLevel(2);
+      else playErrorSound();
       return;
     }
     if (e.code === "Digit3") {
-      loadLevel(3);
+      if (unlockedLevel >= 3) loadLevel(3);
+      else playErrorSound();
+      return;
+    }
+    if ((e.code === "KeyN" || e.code === "Enter") && levelComplete) {
+      const next = currentLevel < 3 ? currentLevel + 1 : 1;
+      loadLevel(next);
       return;
     }
     if (MOVE_KEYS.has(e.code)) {
@@ -85,6 +92,23 @@
 
   // Phase 8: Level management (Level 1: Coral Awakening, Level 2: Tidal Resonance)
   let currentLevel = 1;
+  // Phase 17: Unlocking system & checkpoint per level
+  let unlockedLevel = 1;
+  try {
+    const saved = parseInt(localStorage.getItem("coralCarillonUnlocked") || "1", 10);
+    if (saved >= 1 && saved <= 3) unlockedLevel = saved;
+  } catch (_) {}
+
+  const checkpoints = {
+    1: { x: 448, activated: false },
+    2: { x: 448, activated: false },
+    3: { x: 448, activated: false },
+  };
+
+  function getSpawnX() {
+    const cp = checkpoints[currentLevel];
+    return cp && cp.activated ? cp.x : 76;
+  }
 
   // Phase 9: Moving calcifying tide barriers (vertical, horizontal, pulse)
   const calcifyingBarriers = [
@@ -397,6 +421,7 @@
     player.y = getGroundY(76) - player.h * 0.5;
     player.vx = 0;
     player.vy = 0;
+    if (checkpoints[levelNum]) checkpoints[levelNum].activated = false;
 
     if (levelNum === 1) {
       platforms = [...level1Platforms];
@@ -679,6 +704,14 @@
       }
     }
 
+    // Phase 17: Activate checkpoint beacon when player passes it
+    const cp = checkpoints[currentLevel];
+    if (cp && !cp.activated && Math.abs(player.x - cp.x) < 28) {
+      cp.activated = true;
+      playBellSound(880.0);
+      spawnBubbleBurst(cp.x, getGroundY(cp.x) - 24, 12);
+    }
+
     // Level 2 & 3: Timed tidal obstacle & moving calcifying barriers
     if (currentLevel === 2 || currentLevel === 3) {
       for (const b of calcifyingBarriers) {
@@ -713,8 +746,9 @@
           if (hit) {
             playErrorSound();
             spawnBubbleBurst(player.x, player.y, 14);
-            player.x = 76;
-            player.y = getGroundY(76) - halfH;
+            const sx = getSpawnX();
+            player.x = sx;
+            player.y = getGroundY(sx) - halfH;
             player.vx = 0;
             player.vy = 0;
           }
@@ -833,6 +867,12 @@
       }
     } else if (!levelComplete && player.x > acousticGate.x + acousticGate.w * 0.5) {
       levelComplete = true;
+      if (currentLevel < 3 && unlockedLevel < currentLevel + 1) {
+        unlockedLevel = currentLevel + 1;
+        try {
+          localStorage.setItem("coralCarillonUnlocked", String(unlockedLevel));
+        } catch (_) {}
+      }
       playUnlockChord();
       spawnBubbleBurst(player.x, player.y, 16);
     }
@@ -1758,7 +1798,11 @@
 
       ctx.fillStyle = "#e6f7f9";
       ctx.font = "500 13px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText("Level 1 Complete — Press R to replay", WIDTH * 0.5, HEIGHT * 0.5 + 22);
+      const nextMsg =
+        currentLevel < 3
+          ? `Level ${currentLevel} Complete — Press Enter/N for Level ${currentLevel + 1} (or R to replay)`
+          : "All 3 Levels Complete — Press R to replay";
+      ctx.fillText(nextMsg, WIDTH * 0.5, HEIGHT * 0.5 + 22);
       ctx.restore();
     }
   }
@@ -1971,9 +2015,41 @@
     ctx.restore();
   }
 
+  function drawCheckpoint(time) {
+    const cp = checkpoints[currentLevel];
+    if (!cp) return;
+    const baseY = getGroundY(cp.x) + 2;
+    const lit = cp.activated;
+    ctx.save();
+    const glow = ctx.createRadialGradient(cp.x, baseY - 26, 2, cp.x, baseY - 26, 26);
+    glow.addColorStop(0, lit ? "rgba(94, 234, 212, 0.7)" : "rgba(148, 163, 184, 0.25)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cp.x, baseY - 26, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Beacon pole
+    ctx.strokeStyle = lit ? "#5eead4" : "#64748b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cp.x, baseY);
+    ctx.lineTo(cp.x, baseY - 30);
+    ctx.stroke();
+
+    // Crystal flag/orb
+    const pulse = lit ? 1 + Math.sin(time * 5) * 0.12 : 1;
+    ctx.fillStyle = lit ? "#ffd166" : "#94a3b8";
+    ctx.beginPath();
+    ctx.arc(cp.x, baseY - 34, 6 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
     drawOceanBackground(time);
     drawOceanCurrent();
     drawBubbles();
+    drawCheckpoint(time);
     drawCrystalBeam(time);
     if (currentLevel === 2 || currentLevel === 3) {
       drawTidalObstacles(time);
