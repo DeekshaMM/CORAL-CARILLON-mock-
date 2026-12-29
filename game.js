@@ -1846,7 +1846,7 @@
   }
 
   function drawTidalObstacles(time) {
-    if (currentLevel !== 2) return;
+    if (currentLevel !== 2 && currentLevel !== 3) return;
     for (const obs of tidalObstacles) {
       const baseY = getGroundY(obs.x) + 4;
       const topY = baseY - obs.h;
@@ -1891,7 +1891,7 @@
   }
 
   function drawCalcifyingBarriers(time) {
-    if (currentLevel !== 2) return;
+    if (currentLevel !== 2 && currentLevel !== 3) return;
     // Drifting calcifying mineral flakes
     for (const f of mineralFlakes) {
       ctx.save();
