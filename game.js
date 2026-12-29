@@ -123,12 +123,26 @@
     { x: 615, y: HEIGHT - 190, w: 120, h: 22, accent: "#ff8fab" },
   ];
 
-  // Level 3: Abyssal Symphony — high-contrast dark reef platforms & giant glowing corals
+  // Phase 14: Powerful underwater current zone (Level 3)
+  const oceanCurrent = {
+    y: 205,
+    h: 105,
+    forceX: -260, // pushes player leftward against the tide
+  };
+
+  const currentStreaks = Array.from({ length: 18 }, () => ({
+    x: Math.random() * WIDTH,
+    y: oceanCurrent.y + Math.random() * oceanCurrent.h,
+    len: 36 + Math.random() * 54,
+    speed: 220 + Math.random() * 140,
+  }));
+
+  // Level 3: Abyssal Symphony — moving platforms & giant glowing corals
   const level3Platforms = [
-    { x: 110, y: HEIGHT - 155, w: 135, h: 22, accent: "#22d3ee" },
-    { x: 295, y: HEIGHT - 225, w: 135, h: 22, accent: "#c084fc" },
-    { x: 485, y: HEIGHT - 275, w: 135, h: 22, accent: "#f472b6" },
-    { x: 670, y: HEIGHT - 205, w: 135, h: 22, accent: "#ffd166" },
+    { x: 110, y: HEIGHT - 155, w: 135, h: 22, accent: "#22d3ee", baseX: 110, baseY: HEIGHT - 155, moveX: 0, moveY: 22, speed: 1.4, phase: 0.0 },
+    { x: 295, y: HEIGHT - 225, w: 135, h: 22, accent: "#c084fc", baseX: 295, baseY: HEIGHT - 225, moveX: 38, moveY: 0, speed: 1.2, phase: 1.1 },
+    { x: 485, y: HEIGHT - 275, w: 135, h: 22, accent: "#f472b6", baseX: 485, baseY: HEIGHT - 275, moveX: 0, moveY: 28, speed: 1.5, phase: 2.2 },
+    { x: 670, y: HEIGHT - 205, w: 135, h: 22, accent: "#ffd166", baseX: 670, baseY: HEIGHT - 205, moveX: 32, moveY: 0, speed: 1.3, phase: 0.7 },
   ];
 
   const abyssalCorals = [
@@ -639,8 +653,32 @@
       acousticGate.openAmount = Math.max(0, acousticGate.openAmount - dt * 1.8);
     }
 
-    // Level 2: Timed tidal obstacle & Phase 9 moving calcifying barriers
-    if (currentLevel === 2) {
+    // Phase 14: Moving platforms & powerful ocean current in Level 3
+    if (currentLevel === 3) {
+      for (const p of platforms) {
+        if (p.baseX !== undefined) {
+          p.x = p.baseX + Math.sin(time * p.speed + p.phase) * p.moveX;
+          p.y = p.baseY + Math.cos(time * p.speed + p.phase) * p.moveY;
+        }
+      }
+
+      // Powerful horizontal current push
+      if (player.y > oceanCurrent.y && player.y < oceanCurrent.y + oceanCurrent.h) {
+        player.vx += oceanCurrent.forceX * dt;
+      }
+
+      // Animate current streaks
+      for (const s of currentStreaks) {
+        s.x -= s.speed * dt;
+        if (s.x + s.len < 0) {
+          s.x = WIDTH + 20;
+          s.y = oceanCurrent.y + Math.random() * oceanCurrent.h;
+        }
+      }
+    }
+
+    // Level 2 & 3: Timed tidal obstacle & moving calcifying barriers
+    if (currentLevel === 2 || currentLevel === 3) {
       for (const b of calcifyingBarriers) {
         b.warning = false;
         b.safeOpen = false;
@@ -1897,10 +1935,33 @@
     }
   }
 
+  function drawOceanCurrent() {
+    if (currentLevel !== 3) return;
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, oceanCurrent.y, 0, oceanCurrent.y + oceanCurrent.h);
+    grad.addColorStop(0, "rgba(34, 211, 238, 0)");
+    grad.addColorStop(0.5, "rgba(34, 211, 238, 0.14)");
+    grad.addColorStop(1, "rgba(34, 211, 238, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, oceanCurrent.y, WIDTH, oceanCurrent.h);
+
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    for (const s of currentStreaks) {
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + s.len, s.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
     drawOceanBackground(time);
+    drawOceanCurrent();
     drawBubbles();
     drawCrystalBeam(time);
-    if (currentLevel === 2) {
+    if (currentLevel === 2 || currentLevel === 3) {
       drawTidalObstacles(time);
       drawCalcifyingBarriers(time);
     }
