@@ -69,13 +69,10 @@
     );
   }
 
-  // Solid underwater stone/coral platforms
+  // Level 1: Coral Awakening — simple, inviting reef platforms
   const platforms = [
-    { x: 110, y: HEIGHT - 175, w: 170, h: 22, accent: "#5eead4" },
-    { x: 385, y: HEIGHT - 235, w: 190, h: 22, accent: "#ff8c7a" },
-    { x: 675, y: HEIGHT - 185, w: 175, h: 22, accent: "#5eead4" },
-    { x: 260, y: HEIGHT - 320, w: 130, h: 20, accent: "#f4a261" },
-    { x: 575, y: HEIGHT - 325, w: 130, h: 20, accent: "#f4a261" },
+    { x: 185, y: HEIGHT - 170, w: 195, h: 22, accent: "#5eead4" },
+    { x: 510, y: HEIGHT - 205, w: 205, h: 22, accent: "#ffd166" },
   ];
 
   // Player state
@@ -233,13 +230,10 @@
     osc3.stop(now + 0.8);
   }
 
-  // Interactive tuned carillon bells (pentatonic C5 major)
+  // Level 1: Two interactive tuned bells (C5 -> G5)
   const bells = [
-    { x: 195, y: HEIGHT - 260, r: 22, note: "C5", freq: 523.25, color: "#5eead4", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
-    { x: 325, y: HEIGHT - 395, r: 20, note: "D5", freq: 587.33, color: "#7dd3fc", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
-    { x: 480, y: HEIGHT - 318, r: 24, note: "E5", freq: 659.25, color: "#ff8fab", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
-    { x: 640, y: HEIGHT - 400, r: 20, note: "G5", freq: 783.99, color: "#ffd166", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
-    { x: 762, y: HEIGHT - 270, r: 22, note: "A5", freq: 880.00, color: "#c084fc", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+    { x: 282, y: HEIGHT - 260, r: 24, note: "C5", freq: 523.25, color: "#5eead4", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
+    { x: 612, y: HEIGHT - 295, r: 24, note: "G5", freq: 783.99, color: "#ffd166", swing: 0, swingVel: 0, glow: 0, cooldown: 0 },
   ];
 
   // Expanding sound-wave rings & floating note particles
@@ -248,10 +242,11 @@
   let lastNotePlayed = "";
   let lastNoteTimer = 0;
 
-  // Phase 5: Chord Puzzle & Acoustic Gate
-  const targetSequence = ["C5", "E5", "G5"];
+  // Level 1: Coral Awakening basic 2-note puzzle & Acoustic Gate
+  const targetSequence = ["C5", "G5"];
   let sequenceProgress = 0;
   let puzzleSolved = false;
+  let levelComplete = false;
   let wrongFlashTimer = 0;
 
   const acousticGate = {
@@ -291,11 +286,12 @@
   function resetPuzzle() {
     sequenceProgress = 0;
     puzzleSolved = false;
+    levelComplete = false;
     wrongFlashTimer = 0;
-    if (player.x > acousticGate.x - 24) {
-      player.x = acousticGate.x - 42;
-      player.vx = 0;
-    }
+    player.x = 90;
+    player.y = getGroundY(90) - player.h * 0.5;
+    player.vx = 0;
+    player.vy = 0;
   }
 
   function ringBell(bell, pushDir = 1) {
@@ -372,11 +368,10 @@
     }
   });
 
-  // Small glowing sea anemones resting on platforms
+  // Small glowing sea anemones resting on Level 1 platforms
   const anemones = [
-    { x: 145, y: HEIGHT - 175, color: "#ff8fab", phase: 0.3 },
-    { x: 430, y: HEIGHT - 235, color: "#7dd3fc", phase: 1.5 },
-    { x: 810, y: HEIGHT - 185, color: "#ffd166", phase: 2.6 },
+    { x: 215, y: HEIGHT - 170, color: "#5eead4", phase: 0.3 },
+    { x: 675, y: HEIGHT - 205, color: "#ffd166", phase: 1.5 },
   ];
 
   function spawnBubbleBurst(x, y, count) {
@@ -491,6 +486,10 @@
           player.vx = 0;
         }
       }
+    } else if (!levelComplete && player.x > acousticGate.x + acousticGate.w * 0.5) {
+      levelComplete = true;
+      playUnlockChord();
+      spawnBubbleBurst(player.x, player.y, 16);
     }
 
     // Screen horizontal bounds
@@ -1286,10 +1285,10 @@
       }
       ctx.stroke();
 
-      // 3 lock rune gems matching the target chord
-      const colors = ["#5eead4", "#ff8fab", "#ffd166"];
+      // 2 lock rune gems matching the Level 1 chord (C5 -> G5)
+      const colors = ["#5eead4", "#ffd166"];
       targetSequence.forEach((note, idx) => {
-        const ry = gy + gh * 0.3 + idx * 52;
+        const ry = gy + gh * 0.36 + idx * 66;
         const lit = puzzleSolved || idx < sequenceProgress;
         ctx.fillStyle = lit ? colors[idx] : "rgba(15, 46, 61, 0.9)";
         ctx.strokeStyle = lit ? "#ffffff" : colors[idx];
@@ -1310,7 +1309,7 @@
   }
 
   function drawChordHUD() {
-    const boxW = 246;
+    const boxW = 216;
     const boxH = 44;
     const bx = (WIDTH - boxW) * 0.5;
     const by = 14;
@@ -1335,18 +1334,18 @@
     ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(puzzleSolved ? "GATE OPEN" : "CHORD:", bx + 18, by + boxH * 0.5);
+    ctx.fillText(puzzleSolved ? "OPEN" : "LVL 1:", bx + 20, by + boxH * 0.5);
 
-    const colors = ["#5eead4", "#ff8fab", "#ffd166"];
+    const colors = ["#5eead4", "#ffd166"];
     targetSequence.forEach((note, idx) => {
-      const cx = bx + 92 + idx * 54;
+      const cx = bx + 104 + idx * 58;
       const cy = by + boxH * 0.5;
       const lit = puzzleSolved || idx < sequenceProgress;
       ctx.fillStyle = lit ? colors[idx] : "rgba(255, 255, 255, 0.08)";
       ctx.strokeStyle = wrongFlashTimer > 0 ? "#ff758f" : colors[idx];
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(cx - 20, cy - 13, 40, 26, 999);
+      ctx.roundRect(cx - 22, cy - 13, 44, 26, 999);
       ctx.fill();
       ctx.stroke();
 
@@ -1356,6 +1355,28 @@
       ctx.fillText(note, cx, cy + 0.5);
     });
     ctx.restore();
+
+    if (levelComplete) {
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 19, 31, 0.8)";
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(WIDTH * 0.5 - 190, HEIGHT * 0.5 - 52, 380, 104, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "700 24px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Coral Awakened!", WIDTH * 0.5, HEIGHT * 0.5 - 14);
+
+      ctx.fillStyle = "#e6f7f9";
+      ctx.font = "500 13px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("Level 1 Complete — Press R to replay", WIDTH * 0.5, HEIGHT * 0.5 + 22);
+      ctx.restore();
+    }
   }
 
     drawOceanBackground(time);
