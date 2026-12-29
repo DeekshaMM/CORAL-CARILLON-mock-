@@ -80,6 +80,23 @@
   // Phase 8: Level management (Level 1: Coral Awakening, Level 2: Tidal Resonance)
   let currentLevel = 1;
 
+  // Phase 9: Moving calcifying tide barriers (vertical, horizontal, pulse)
+  const calcifyingBarriers = [
+    { baseX: 280, baseY: 270, x: 280, y: 270, w: 28, h: 120, pattern: "vertical", amp: 85, speed: 1.5, phase: 0.0, warning: false, safeOpen: false },
+    { baseX: 505, baseY: 315, x: 505, y: 315, w: 92, h: 24, pattern: "horizontal", amp: 70, speed: 1.25, phase: 1.4, warning: false, safeOpen: false },
+    { baseX: 690, baseY: 240, x: 690, y: 240, w: 30, h: 160, pattern: "pulse", amp: 1, speed: 0.9, phase: 2.2, warning: false, safeOpen: false },
+  ];
+
+  // Environmental calcifying mineral dust flakes
+  const mineralFlakes = Array.from({ length: 22 }, () => ({
+    x: Math.random() * WIDTH,
+    y: Math.random() * HEIGHT,
+    r: 1.5 + Math.random() * 2.5,
+    speedY: 16 + Math.random() * 22,
+    drift: -12 + Math.random() * 24,
+    phase: Math.random() * Math.PI * 2,
+  }));
+
   // Timed tidal geyser obstacles for Level 2
   const tidalObstacles = [
     { x: 325, w: 28, h: 175, cycle: 3.4, activeDur: 1.35, phase: 0.0, active: false, warning: false },
@@ -552,8 +569,57 @@
       acousticGate.openAmount = Math.max(0, acousticGate.openAmount - dt * 1.8);
     }
 
-    // Level 2: Timed tidal obstacle cycle & collision detection
+    // Level 2: Timed tidal obstacle & Phase 9 moving calcifying barriers
     if (currentLevel === 2) {
+      for (const b of calcifyingBarriers) {
+        b.warning = false;
+        b.safeOpen = false;
+        if (b.pattern === "vertical") {
+          const s = Math.sin(time * b.speed + b.phase);
+          b.y = b.baseY + s * b.amp;
+          b.x = b.baseX;
+          b.warning = Math.abs(s) > 0.78;
+          b.safeOpen = b.y < b.baseY - 40;
+        } else if (b.pattern === "horizontal") {
+          const s = Math.sin(time * b.speed + b.phase);
+          b.x = b.baseX + s * b.amp;
+          b.y = b.baseY;
+          b.warning = Math.abs(s) > 0.8;
+          b.safeOpen = Math.abs(s) > 0.45;
+        } else if (b.pattern === "pulse") {
+          const cycle = (time * b.speed + b.phase) % (Math.PI * 2);
+          b.safeOpen = cycle > Math.PI * 1.15;
+          b.warning = !b.safeOpen && cycle > Math.PI * 0.82;
+          b.x = b.baseX;
+          b.y = b.safeOpen ? -999 : b.baseY;
+        }
+
+        if (!b.safeOpen || b.pattern !== "pulse") {
+          const hit =
+            player.x + halfW > b.x &&
+            player.x - halfW < b.x + b.w &&
+            player.y + halfH > b.y &&
+            player.y - halfH < b.y + b.h;
+          if (hit) {
+            playErrorSound();
+            spawnBubbleBurst(player.x, player.y, 14);
+            player.x = 76;
+            player.y = getGroundY(76) - halfH;
+            player.vx = 0;
+            player.vy = 0;
+          }
+        }
+      }
+
+      for (const f of mineralFlakes) {
+        f.y += f.speedY * dt;
+        f.x += (f.drift + Math.sin(time * 2 + f.phase) * 8) * dt;
+        if (f.y > HEIGHT) {
+          f.y = -8;
+          f.x = Math.random() * WIDTH;
+        }
+      }
+
       for (const obs of tidalObstacles) {
         const cyclePos = (time + obs.phase) % obs.cycle;
         obs.active = cyclePos < obs.activeDur;
@@ -1652,12 +1718,72 @@
     }
   }
 
+  function drawCalcifyingBarriers(time) {
+    if (currentLevel !== 2) return;
+    // Drifting calcifying mineral flakes
+    for (const f of mineralFlakes) {
+      ctx.save();
+      ctx.fillStyle = "rgba(226, 244, 255, 0.45)";
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const b of calcifyingBarriers) {
+      ctx.save();
+      if (b.pattern === "pulse" && b.safeOpen) {
+        // Safe passage window indicator
+        ctx.strokeStyle = "rgba(94, 234, 212, 0.45)";
+        ctx.setLineDash([6, 6]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(b.baseX, b.baseY, b.w, b.h, 8);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
+      const glowColor = b.warning ? "#ff758f" : "#99f6e4";
+      const aura = ctx.createRadialGradient(
+        b.x + b.w * 0.5,
+        b.y + b.h * 0.5,
+        4,
+        b.x + b.w * 0.5,
+        b.y + b.h * 0.5,
+        Math.max(b.w, b.h) * 0.72
+      );
+      aura.addColorStop(0, b.warning ? "rgba(255, 117, 143, 0.38)" : "rgba(153, 246, 228, 0.22)");
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(b.x + b.w * 0.5, b.y + b.h * 0.5, Math.max(b.w, b.h) * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Calcified coral-stone barrier body
+      const grad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+      grad.addColorStop(0, b.warning ? "#fda4af" : "#cbd5e1");
+      grad.addColorStop(0.5, "#334155");
+      grad.addColorStop(1, b.warning ? "#f43f5e" : "#0f2e3d");
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = b.warning ? 2.6 + Math.sin(time * 20) * 0.8 : 2;
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
     drawOceanBackground(time);
     drawBubbles();
     if (currentLevel === 1) {
       drawCrystalBeam(time);
     } else {
       drawTidalObstacles(time);
+      drawCalcifyingBarriers(time);
     }
     drawAcousticGate(time);
     drawBells(time);
